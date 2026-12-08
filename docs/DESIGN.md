@@ -13,6 +13,7 @@
 | `thaw_expiry_gate` | UTC 半开计时窗校验、时段重叠检查与冷链超温禁发 | `POST /api/gate/check` | `src/resin_prepreg_recall/thaw_expiry_gate/service.py` | `tests/test_thaw_expiry_gate.py` |
 | `resin_ips_scorer` | 有界 IPS 去偏、平移 LogSumExp 校准与自由能 OOD 拒识 | `POST /api/rank/score` | `src/resin_prepreg_recall/resin_ips_scorer/service.py` | `tests/test_resin_ips_scorer.py` |
 | `roll_quota_balancer` | `Decimal` 最大余额法跨工位整卷配额守恒分配 | `POST /api/quota/balance` | `src/resin_prepreg_recall/roll_quota_balancer/service.py` | `tests/test_roll_quota_balancer.py` |
+| `issue_order_dispatch` | 多工位发料单：同牌号硬分层、容差替代标注、生命线卷保护/分流与足额缺额 | `POST /api/issue-order/generate` | `src/resin_prepreg_recall/issue_order_dispatch/service.py` | `tests/test_issue_order_dispatch.py` |
 | `thaw_rule_registry` | WAL 乐观锁规则换版/回滚与 `config_hash` 广播失效 | `POST /api/rules/publish` | `src/resin_prepreg_recall/thaw_rule_registry/service.py` | `tests/test_thaw_rule_registry.py` |
 | `prepreg_trace_ledger` | SHA-256 哈希链放行/禁发台账与原子 JSON 导出 | `POST /api/ledger/export` | `src/resin_prepreg_recall/prepreg_trace_ledger/service.py` | `tests/test_prepreg_trace_ledger.py` |
 | `prepreg_recall_eval` | Recall@K / NDCG@K / MRR 与禁发 F1 安全评测 | `POST /api/eval/run` | `src/resin_prepreg_recall/prepreg_recall_eval/service.py` | `tests/test_prepreg_recall_eval.py` |

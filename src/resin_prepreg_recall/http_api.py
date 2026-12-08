@@ -32,6 +32,11 @@ ROUTE_CATALOG: list[dict[str, str]] = [
     {"method": "POST", "path": "/api/ledger/export", "summary": "Verify hash chain and atomic os.replace JSON export"},
     {"method": "POST", "path": "/api/eval/run", "summary": "Evaluate Recall@K, NDCG@K, MRR, and gate F1"},
     {"method": "POST", "path": "/api/pipeline/execute", "summary": "End-to-end search, gate, score, quota, and trace"},
+    {
+        "method": "POST",
+        "path": "/api/issue-order/generate",
+        "summary": "Multi-station issue order with same-grade-first substitute and shortage arbitration",
+    },
 ]
 
 
@@ -230,6 +235,23 @@ class PrepregHttpApplication:
                         station_demands=body.get("station_demands"),
                         persist_ledger=bool(body.get("persist_ledger", True)),
                     )
+                    return HTTPStatus.OK, result
+
+                if clean == "/api/issue-order/generate":
+                    lots_raw = body.get("lots")
+                    lots = (
+                        [PrepregLotSpec.from_dict(x) for x in lots_raw]
+                        if lots_raw is not None
+                        else None
+                    )
+                    result = self.pipeline.generate_issue_order(
+                        body,
+                        lots=lots,
+                        as_of_utc=str(body.get("as_of_utc", "2026-12-06T00:00:00Z")),
+                        persist_ledger=bool(body.get("persist_ledger", True)),
+                    )
+                    if result["status"] == "REJECTED_SPEC":
+                        return HTTPStatus.UNPROCESSABLE_ENTITY, result
                     return HTTPStatus.OK, result
 
                 return HTTPStatus.NOT_FOUND, {"error": "route_not_found", "path": clean}

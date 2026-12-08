@@ -55,6 +55,15 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p = sub.add_parser("eval", help="Run offline Recall@K / NDCG@K / MRR benchmark")
     eval_p.add_argument("--input", default=None, help="Path to evaluation JSON file")
 
+    issue_p = sub.add_parser(
+        "issue-order", help="Generate multi-station issue order with substitute and shortage arbitration"
+    )
+    issue_p.add_argument("--input", required=True, help="Path to issue-order request JSON file")
+    issue_p.add_argument("--as-of", default="2026-12-06T00:00:00Z")
+    issue_p.add_argument("--modulus-tolerance", type=float, default=60.0)
+    issue_p.add_argument("--resin-tolerance", type=float, default=4.0)
+    issue_p.add_argument("--cure-temp-tolerance", type=float, default=15.0)
+
     serve_p = sub.add_parser("serve", help="Start pure-stdlib HTTP JSON API server")
     serve_p.add_argument("--host", default=os.environ.get("PREPREG_API_HOST", "0.0.0.0"))
     serve_p.add_argument("--port", type=int, default=int(os.environ.get("PREPREG_API_PORT", "8000")))
@@ -119,6 +128,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             report = pipeline.run_eval_file(target)
             print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+            return 0
+
+        if args.command == "issue-order":
+            with Path(args.input).open("r", encoding="utf-8") as fh:
+                payload = json.load(fh)
+            payload.setdefault("dispatch_policy", {})
+            payload["dispatch_policy"].setdefault(
+                "modulus_tolerance_gpa", args.modulus_tolerance
+            )
+            payload["dispatch_policy"].setdefault("resin_tolerance_pct", args.resin_tolerance)
+            payload["dispatch_policy"].setdefault(
+                "cure_temp_tolerance_c", args.cure_temp_tolerance
+            )
+            result = pipeline.generate_issue_order(payload, as_of_utc=args.as_of)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
 
         if args.command == "serve":

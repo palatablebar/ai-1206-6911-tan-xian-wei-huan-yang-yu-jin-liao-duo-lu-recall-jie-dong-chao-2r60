@@ -12,6 +12,11 @@ from .autoclave_lot_recall import (
     PrepregLotSpec,
     RecallQueryProfile,
 )
+from .issue_order_dispatch import (
+    IssueDispatchPolicy,
+    IssueOrderDispatchService,
+    StationIssueRequest,
+)
 from .prepreg_recall_eval import BenchmarkEvalReport, EvalQueryCase, PrepregRecallEvalService
 from .prepreg_req_parser import (
     PrepregRequestParserService,
@@ -106,6 +111,7 @@ class PrepregPipeline:
             )
         )
         self.quota_balancer = RollQuotaBalancerService()
+        self.issue_dispatch = IssueOrderDispatchService()
         self.trace_ledger = PrepregTraceLedgerService(
             self.store, config_hash=str(active["config_hash"])
         )
@@ -351,6 +357,205 @@ class PrepregPipeline:
                 "status_code": quota_report.status_code,
                 "allocations": [a.to_dict() for a in quota_report.allocations],
             },
+        }
+
+    def generate_issue_order(
+        self,
+        order_payload: dict[str, Any],
+        lots: list[PrepregLotSpec] | None = None,
+        as_of_utc: str = "2026-12-06T00:00:00Z",
+        persist_ledger: bool = True,
+    ) -> dict[str, Any]:
+        """Generate a multi-station issue order from the existing retrieval entry.
+
+        Flow: normalize each station request through prepreg_req_parser, run the thaw /
+        cold-chain gate over the whole lot pool, attach recall ranks for diagnostics, then
+        delegate hard same-grade-first / substitute / sole-roll arbitration to
+        IssueOrderDispatchService.
+        """
+        active_rule = self.rule_registry.get_active_rule()
+        active_hash = str(active_rule["config_hash"])
+        lot_pool = lots if lots is not None else self.seed_lots
+        order_id = str(order_payload.get("order_id", "ISSUE-ORDER-01"))
+
+        policy_payload = order_payload.get("dispatch_policy") or {}
+        policy = IssueDispatchPolicy(
+            modulus_tolerance_gpa=float(policy_payload.get("modulus_tolerance_gpa", 60.0)),
+            resin_tolerance_pct=float(policy_payload.get("resin_tolerance_pct", 4.0)),
+            cure_temp_tolerance_c=float(policy_payload.get("cure_temp_tolerance_c", 15.0)),
+            require_process_tag_match=bool(
+                policy_payload.get("require_process_tag_match", True)
+            ),
+        )
+        self.issue_dispatch.policy = policy
+
+        # ---- Normalize every station request via the existing parser entry ----------
+        requests: list[StationIssueRequest] = []
+        rejected_stations: list[dict[str, Any]] = []
+        for raw_req in order_payload.get("station_requests", []):
+            spec_req = PrepregSpecRequest(
+                request_id=str(raw_req.get("request_id", f"REQ-{order_id}")),
+                raw_query=str(raw_req.get("raw_query", "")),
+                fiber_modulus=raw_req.get("fiber_modulus"),
+                resin_content=raw_req.get("resin_content"),
+                cure_temp=raw_req.get("cure_temp"),
+                layup_process=str(raw_req.get("layup_process", "autoclave")),
+                station_code=str(raw_req.get("station_code", "001")),
+                required_rolls=int(raw_req.get("required_rolls", 1)),
+            )
+            parsed = self.parser.parse(spec_req)
+            if not parsed.is_valid or parsed.fiber_grade is None:
+                rejected_stations.append(
+                    {
+                        "station_code": parsed.station_code,
+                        "request_id": parsed.request_id,
+                        "rejection_code": parsed.rejection_code,
+                        "sentinel_fields": list(parsed.sentinel_fields),
+                    }
+                )
+                if persist_ledger:
+                    self.trace_ledger.record_entry(
+                        TraceEntryInput(
+                            request_id=parsed.request_id,
+                            lot_code="NONE",
+                            station_code=parsed.station_code,
+                            decision=DECISION_REJECTED_SPEC,
+                            reason_code=parsed.rejection_code,
+                            config_hash=active_hash,
+                            allocated_rolls=0,
+                            metadata={"order_id": order_id},
+                        )
+                    )
+                continue
+            requests.append(
+                StationIssueRequest(
+                    request_id=parsed.request_id,
+                    station_code=parsed.station_code,
+                    fiber_grade=parsed.fiber_grade,
+                    modulus_gpa=float(parsed.modulus_gpa or _MODULUS_LOOKUP[parsed.fiber_grade]),
+                    resin_content_pct=float(parsed.resin_content_pct),
+                    cure_temp_c=float(parsed.cure_temp_c),
+                    layup_process=parsed.layup_process,
+                    required_rolls=parsed.required_rolls,
+                )
+            )
+
+        if not requests:
+            return {
+                "status": "REJECTED_SPEC",
+                "order_id": order_id,
+                "config_hash": active_hash,
+                "rule_version": int(active_rule["version"]),
+                "rejected_stations": rejected_stations,
+                "issue_order": None,
+            }
+
+        # ---- Shared gate batch over the full lot pool ------------------------------
+        gate_inputs = [
+            ThawLotState(
+                lot_code=lot.lot_code,
+                thaw_start_utc=lot.thaw_start_utc,
+                expiry_end_utc=lot.expiry_end_utc,
+                freezer_temp_c=lot.freezer_temp_c,
+                excursion_minutes=lot.excursion_minutes,
+                available_rolls=lot.available_rolls,
+                thaw_segments=lot.thaw_segments,
+            )
+            for lot in lot_pool
+        ]
+        gate_batch = self.thaw_gate.evaluate_batch(gate_inputs, evaluated_at_utc=as_of_utc)
+        gate_by_code = {d.lot_code: d for d in (*gate_batch.allowed_lots, *gate_batch.blocked_lots)}
+
+        # ---- Recall ranks per station for ranking-agnostic diagnostics -------------
+        recall_ranks: dict[str, int] = {}
+        recall_scores: dict[str, float] = {}
+        for req in requests:
+            profile = RecallQueryProfile(
+                request_id=req.request_id,
+                tokens=(req.fiber_grade.lower(), req.layup_process),
+                fiber_grade=req.fiber_grade,
+                modulus_gpa=req.modulus_gpa,
+                resin_content_pct=req.resin_content_pct,
+                cure_temp_c=req.cure_temp_c,
+                layup_process=req.layup_process,
+                station_code=req.station_code,
+            )
+            recall_out = self.recall.search(profile, lot_pool)
+            for cand in recall_out.candidates:
+                recall_ranks[cand.lot_code] = min(
+                    recall_ranks.get(cand.lot_code, cand.final_rank), cand.final_rank
+                )
+                recall_scores[cand.lot_code] = max(
+                    recall_scores.get(cand.lot_code, cand.rrf_score), cand.rrf_score
+                )
+
+        report = self.issue_dispatch.generate_issue_order(
+            order_id=order_id,
+            requests=requests,
+            lots=lot_pool,
+            gate_decisions=gate_by_code,
+            recall_ranks=recall_ranks,
+            recall_scores=recall_scores,
+            evaluated_at_utc=as_of_utc,
+            config_hash=active_hash,
+            rule_version=int(active_rule["version"]),
+        )
+
+        # ---- Persist issued lines and gate-blocked lots into the trace ledger ------
+        if persist_ledger:
+            for station in report.station_results:
+                for line in station.allocations:
+                    self.trace_ledger.record_entry(
+                        TraceEntryInput(
+                            request_id=station.request_id,
+                            lot_code=line.lot_code,
+                            station_code=line.station_code,
+                            decision=DECISION_RELEASED,
+                            reason_code=(
+                                "RELEASED_SAME_GRADE"
+                                if line.eligible_roll_kind == "SAME_GRADE"
+                                else "RELEASED_TOLERANCE_SUBSTITUTE"
+                            ),
+                            config_hash=active_hash,
+                            allocated_rolls=line.allocated_rolls,
+                            metadata={
+                                "order_id": order_id,
+                                "eligible_roll_kind": line.eligible_roll_kind,
+                                "fiber_grade": line.fiber_grade,
+                                "requested_grade": line.requested_grade,
+                                "modulus_delta_gpa": line.modulus_delta_gpa,
+                                "diverted_from_sole_station": line.diverted_from_sole_station,
+                                "sole_station_code": line.sole_station_code,
+                            },
+                        )
+                    )
+            for blocked in gate_batch.blocked_lots:
+                decision_type = (
+                    DECISION_BLOCKED_COLD_CHAIN
+                    if "FREEZER" in blocked.status_code or "COLD_CHAIN" in blocked.status_code
+                    else DECISION_BLOCKED_THAW
+                )
+                self.trace_ledger.record_entry(
+                    TraceEntryInput(
+                        request_id=order_id,
+                        lot_code=blocked.lot_code,
+                        station_code="ALL",
+                        decision=decision_type,
+                        reason_code=blocked.status_code,
+                        config_hash=active_hash,
+                        allocated_rolls=0,
+                        metadata=blocked.to_dict(),
+                    )
+                )
+
+        return {
+            "status": "OK",
+            "order_id": order_id,
+            "config_hash": active_hash,
+            "rule_version": int(active_rule["version"]),
+            "cache_epoch": int(active_rule["cache_epoch"]),
+            "rejected_stations": rejected_stations,
+            "issue_order": report.to_dict(),
         }
 
     def run_eval_file(self, eval_path: str | Path) -> BenchmarkEvalReport:

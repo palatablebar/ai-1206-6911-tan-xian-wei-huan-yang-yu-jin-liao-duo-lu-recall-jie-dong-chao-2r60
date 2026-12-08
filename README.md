@@ -11,6 +11,7 @@
 - `src/resin_prepreg_recall/thaw_expiry_gate/`：严格左闭右开 `[thaw_start, expiry_end)` UTC 解冻寿命校验、时段重叠检测与冷库超温断链拦截
 - `src/resin_prepreg_recall/resin_ips_scorer/`：有界 IPS 位置去偏、平移 LogSumExp 温度缩放校准与 Helmholtz 自由能 OOD 拒识
 - `src/resin_prepreg_recall/roll_quota_balancer/`：基于 `Decimal` 最大余额法跨工位与批号分配预浸料整卷配额，保证总卷数守恒
+- `src/resin_prepreg_recall/issue_order_dispatch/`：多工位发料单裁决，同牌号优先、容差替代标注牌号与模量差、唯一生命线卷保护/分流审计与足额缺额上报（见 [docs/SPEC-ISSUE-ORDER.md](docs/SPEC-ISSUE-ORDER.md)）
 - `src/resin_prepreg_recall/thaw_rule_registry/`：SQLite WAL `BEGIN IMMEDIATE` 乐观锁规则换版/回滚与 `config_hash` 广播失效
 - `src/resin_prepreg_recall/prepreg_trace_ledger/`：SHA-256 哈希链放行/禁发台账与 `os.replace` 原子 JSON 快照导出
 - `src/resin_prepreg_recall/prepreg_recall_eval/`：Recall@K / Precision@K / NDCG@K / MRR 与禁发 F1 离线评测（含空命中与全负样本防护）
@@ -26,6 +27,9 @@ PYTHONPATH=src python3 -m resin_prepreg_recall.cli demo
 
 # 运行脏数据与退化场景演示（空值哨兵、边界过期、冷链超温、OOD 拒识、空命中评测）
 PYTHONPATH=src python3 -m resin_prepreg_recall.cli degraded
+
+# 从检索入口生成多工位发料单（配卷、容差替代、缺额与争用审计）
+PYTHONPATH=src python3 -m resin_prepreg_recall.cli issue-order --input sample_data/issue_order_request.json
 
 # 启动 HTTP JSON API（容器映射端口 19411:8000）
 PYTHONPATH=src python3 -m resin_prepreg_recall.cli serve --host 0.0.0.0 --port 8000

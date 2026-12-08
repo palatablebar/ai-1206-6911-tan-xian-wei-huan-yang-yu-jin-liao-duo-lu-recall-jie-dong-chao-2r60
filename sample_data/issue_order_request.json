@@ -1,0 +1,52 @@
+{
+  "order_id": "ISSUE-2026-1206-01",
+  "as_of_utc": "2026-12-06T00:00:00Z",
+  "dispatch_policy": {
+    "modulus_tolerance_gpa": 60.0,
+    "resin_tolerance_pct": 4.0,
+    "cure_temp_tolerance_c": 15.0,
+    "require_process_tag_match": true
+  },
+  "station_requests": [
+    {
+      "request_id": "REQ-ISS-002",
+      "raw_query": "梁腹板 T800H 环氧预浸料 树脂34.5% 180℃热压罐",
+      "fiber_modulus": "T800H",
+      "resin_content": "34.5%",
+      "cure_temp": "180C",
+      "layup_process": "autoclave",
+      "station_code": "002",
+      "required_rolls": 12
+    },
+    {
+      "request_id": "REQ-ISS-007",
+      "raw_query": "机翼蒙皮 T800S 环氧预浸料 树脂35% 180℃热压罐",
+      "fiber_modulus": "T800S",
+      "resin_content": "35%",
+      "cure_temp": "180C",
+      "layup_process": "autoclave",
+      "station_code": "007",
+      "required_rolls": 15
+    },
+    {
+      "request_id": "REQ-ISS-003",
+      "raw_query": "内饰板 T300 环氧预浸料 树脂40% 120℃真空袋",
+      "fiber_modulus": "T300",
+      "resin_content": "40%",
+      "cure_temp": "120C",
+      "layup_process": "oven_bag",
+      "station_code": "003",
+      "required_rolls": 5
+    },
+    {
+      "request_id": "REQ-ISS-012",
+      "raw_query": "天线梁 M40J 高模量预浸料 树脂33% 180℃热压罐",
+      "fiber_modulus": "M40J",
+      "resin_content": "33%",
+      "cure_temp": "180C",
+      "layup_process": "autoclave",
+      "station_code": "012",
+      "required_rolls": 8
+    }
+  ]
+}
