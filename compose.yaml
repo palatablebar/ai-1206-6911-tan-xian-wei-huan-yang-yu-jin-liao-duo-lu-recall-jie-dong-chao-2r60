@@ -1,0 +1,20 @@
+services:
+  resin-prepreg-recall:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: resin-prepreg-recall-6911
+    ports:
+      - "19411:8000"
+    environment:
+      PYTHONPATH: /app/src
+      PREPREG_DB_PATH: /app/data/prepreg_recall.sqlite3
+      PREPREG_POLICY_PATH: /app/configs/prepreg_policy.json
+      PREPREG_SEED_PATH: /app/configs/prepreg_lots_seed.json
+      PREPREG_LEDGER_EXPORT_PATH: /app/data/ledger_snapshot.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped

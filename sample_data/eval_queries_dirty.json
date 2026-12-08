@@ -1,0 +1,33 @@
+{
+  "k": 5,
+  "queries": [
+    {
+      "query_id": "Q-WING-180",
+      "ranked_lot_codes": ["LOT-0094-VALID-TAIL", "LOT-0081-T800", "LOT-0082-T800"],
+      "relevant_lot_grades": {"LOT-0094-VALID-TAIL": 3.0, "LOT-0081-T800": 2.0},
+      "predicted_blocked_lots": ["LOT-0085-T800-EXPIRED", "LOT-0093-COLDCHAIN-BREAK"],
+      "actual_blocked_lots": ["LOT-0085-T800-EXPIRED", "LOT-0093-COLDCHAIN-BREAK"]
+    },
+    {
+      "query_id": "Q-EMPTY-HITS",
+      "ranked_lot_codes": [],
+      "relevant_lot_grades": {"LOT-0083-T700": 2.0},
+      "predicted_blocked_lots": [],
+      "actual_blocked_lots": []
+    },
+    {
+      "query_id": "Q-ZERO-POSITIVES",
+      "ranked_lot_codes": ["LOT-0084-T300", "LOT-0087-M40J"],
+      "relevant_lot_grades": {},
+      "predicted_blocked_lots": [],
+      "actual_blocked_lots": []
+    },
+    {
+      "query_id": "Q-ALL-NEGATIVE-GATE",
+      "ranked_lot_codes": [],
+      "relevant_lot_grades": {},
+      "predicted_blocked_lots": ["LOT-0081-T800"],
+      "actual_blocked_lots": []
+    }
+  ]
+}

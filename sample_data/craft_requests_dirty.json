@@ -1,0 +1,42 @@
+[
+  {
+    "request_id": "REQ-CLEAN-01",
+    "raw_query": "机翼蒙皮 T800S 环氧预浸料 树脂35% 180℃热压罐",
+    "fiber_modulus": "T800S",
+    "resin_content": "35%",
+    "cure_temp": "180℃",
+    "layup_process": "autoclave",
+    "station_code": "007",
+    "required_rolls": 8
+  },
+  {
+    "request_id": "REQ-FULLWIDTH-02",
+    "raw_query": "Ｔ７００ 树脂３８％ １５０℃ 整流罩铺层",
+    "fiber_modulus": "Ｔ７００",
+    "resin_content": "３８％",
+    "cure_temp": "302F",
+    "layup_process": "autoclave",
+    "station_code": "001",
+    "required_rolls": 6
+  },
+  {
+    "request_id": "REQ-SENTINEL-03",
+    "raw_query": "主承力梁 环氧预浸料",
+    "fiber_modulus": "未知",
+    "resin_content": "N/A",
+    "cure_temp": "--",
+    "layup_process": "autoclave",
+    "station_code": "002",
+    "required_rolls": 5
+  },
+  {
+    "request_id": "REQ-OOD-04",
+    "raw_query": "陶瓷基 420℃ 92% 树脂异常试样",
+    "fiber_modulus": "T800",
+    "resin_content": "92%",
+    "cure_temp": "420C",
+    "layup_process": "autoclave",
+    "station_code": "007",
+    "required_rolls": 4
+  }
+]

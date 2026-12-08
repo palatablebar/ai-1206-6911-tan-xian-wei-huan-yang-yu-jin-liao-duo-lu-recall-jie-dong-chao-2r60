@@ -1,0 +1,13 @@
+{
+  "rule_id": "THAW-AERO-2026-Q4",
+  "version": 1,
+  "max_thaw_hours": 168.0,
+  "min_freezer_c": -24.0,
+  "max_freezer_c": -15.0,
+  "max_excursion_minutes": 45.0,
+  "ood_energy_threshold": 2.35,
+  "ips_propensity_floor": 0.15,
+  "temperature_tau": 1.25,
+  "published_by": "composite_qa_lead",
+  "notes": "Baseline autoclave epoxy prepreg thaw-life and cold-chain threshold policy"
+}

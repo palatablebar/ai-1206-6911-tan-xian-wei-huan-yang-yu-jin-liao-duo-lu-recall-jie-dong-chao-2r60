@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "resin-prepreg-recall"
+version = "0.1.0"
+description = "Carbon fiber epoxy prepreg multi-channel recall and thaw-expiry gating engine"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
